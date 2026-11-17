@@ -1,0 +1,9 @@
+temp/
+old/
+build/
+backup/
+project/sim/venv/
+project/sim/log/
+*.swp
+lib
+bin
