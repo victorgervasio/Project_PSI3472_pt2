@@ -1,224 +1,198 @@
-# psi3472 project top-level build interface
-#
-# The Makefile is intentionally a wrapper around CMake. It also owns
-# local tool/dependency setup that must happen before CMake is configured.
-
+# Environment/dependency setup and generic frontend to CMake.
+# Executables, libraries, build rules, and run targets are owned by CMake.
 SHELL := /bin/bash
 .ONESHELL:
+.SHELLFLAGS := -e -o pipefail -c
 .DEFAULT_GOAL := all
 
 ROOT_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BUILD_ROOT ?= $(ROOT_DIR)/build
-PROJECT_TARGET ?= all
-BUILD_DIR ?= $(BUILD_ROOT)/build
-SIM_OUTPUT_DIR ?= $(BUILD_DIR)/sim
-DATASET_LOG_DIR ?= # to generate dataset for specific target's log (default is the latest)
-BACKUP_LOG_DIR ?= $(ROOT_DIR)/backup/log
+BUILD_TYPE ?= Release
+BUILD_DIR ?= $(BUILD_ROOT)/$(BUILD_TYPE)
+DATA_DIR ?= $(ROOT_DIR)/data
+RESULTS_DIR ?= $(BUILD_DIR)/results
 
-# GAPP lib
-# GAPP is kept as a project-local dependency.  Replace this default with the
-# URL of your fork, or invoke make with GAPP_REPO=....
-#GAPP_REPO ?= https://github.com/victorgervasio/gapp.git
-#GAPP_BRANCH ?= project_devel
-GAPP_ROOT ?= $(ROOT_DIR)/lib/cpp/gapp
-GAPP_BUILD_DIR ?= $(BUILD_ROOT)/lib/cpp/gapp
-GAPP_INSTALL_DIR ?= $(BUILD_ROOT)/lib/cpp/install
-
-# Python environment used by the project simulation scripts.
-SIM_SOURCE_DIR ?= $(ROOT_DIR)/sim
-SIM_BUILD_DIR ?= $(BUILD_ROOT)/sim
-SIM_VENV ?= $(SIM_BUILD_DIR)/venv
-SIM_PYTHON ?= $(SIM_VENV)/bin/python3
-SIM_REQUIREMENTS ?= $(SIM_SOURCE_DIR)/requirements.txt
+# GAPP: Git submodule source + configuration-specific local installation.
+GAPP_SUBMODULE ?= lib/cpp/gapp
+GAPP_ROOT ?= $(ROOT_DIR)/$(GAPP_SUBMODULE)
+GAPP_BUILD_DIR ?= $(BUILD_ROOT)/lib/cpp/gapp/build/$(BUILD_TYPE)
+GAPP_INSTALL_DIR ?= $(BUILD_ROOT)/lib/cpp/gapp/install/$(BUILD_TYPE)
+GAPP_BUILD_SHARED ?= OFF
 
 CMAKE ?= cmake
 GIT ?= git
-CMAKE_BUILD_TYPE ?= Release # RelWithDebInfo for getting debug symbols
+JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+BUILD_TESTS ?= ON
+RUN_ARGS ?=
+TARGET ?=
 
-NPROCS := $(shell nproc)
-NPAR := $(shell expr $(NPROCS) - 1)
-ifeq ($(NPAR),0)
-    NPAR := 1
-endif
+# Keep quoted arguments intact for CMake's separate_arguments().
+CMAKE_RUN_ARGS := $(subst ",\",$(RUN_ARGS))
 
-.PHONY: all build configure ensure-etl ensure-sim-venv
-.PHONY: build-project
-.PHONY: project
-.PHONY: simulate simulate-project
-.PHONY: dataset-project dataset
-.PHONY: analyze-project analyze
-.PHONY: backup-logs
-.PHONY: clean distclean
-.PHONY: format lint help
+CMAKE_FLAGS ?=
+CMAKE_BUILD_FLAGS ?=
 
-all: PROJECT_TARGET=all
-all: configure 
-	$(CMAKE) --build "$(BUILD_DIR)" --target all -j$(NPAR) -- --output-sync=line
+.PHONY: all configure build run test target clean distclean help
+.PHONY: ensure-gapp gapp-rebuild update-gapp
 
-build: configure
-	$(CMAKE) --build "$(BUILD_DIR)" --target build -j$(NPAR) -- --output-sync=line
+all: build
 
-configure: ensure-gapp ensure-sim-venv
-	$(CMAKE) -S "$(ROOT_DIR)" -B "$(BUILD_DIR)" \
-		-DGAPP_ROOT="$(GAPP_ROOT)" \
-		-DGAPP_INSTALL_DIR="$(GAPP_INSTALL_DIR)" \
-		-DPROJECT_TARGET="$(PROJECT_TARGET)" \
-		-DPython3_EXECUTABLE="$(SIM_PYTHON)" \
-		-DSIM_OUTPUT_DIR="$(SIM_OUTPUT_DIR)" \
-		-DDATASET_LOG_DIR="$(DATASET_LOG_DIR)" \
-		-DCMAKE_BUILD_TYPE="$(CMAKE_BUILD_TYPE)" \
-        -DCMAKE_C_FLAGS="-fdiagnostics-color=always" \
-        -DCMAKE_CXX_FLAGS="-fdiagnostics-color=always" \
-        -DCMAKE_COLOR_DIAGNOSTICS=ON
-
+# Checks out the parent repository's pinned submodule revision and builds /
+# installs it only if the expected install is missing or out of date.
 ensure-gapp:
-	echo "==> Initializing gapp submodule"
-	$(GIT) submodule update --init --recursive "$(GAPP_ROOT)"
+	@if [[ "$(GAPP_ROOT)" == "$(ROOT_DIR)/$(GAPP_SUBMODULE)" ]]; then
+		echo '==> Initializing GAPP submodule'
+		$(GIT) -C "$(ROOT_DIR)" submodule update --init --recursive -- "$(GAPP_SUBMODULE)"
+	else
+		echo '==> Using external GAPP checkout: $(GAPP_ROOT)'
+	fi
 
 	if [[ ! -f "$(GAPP_ROOT)/CMakeLists.txt" ]]; then
-		echo "ERROR: gapp source at $(GAPP_ROOT) does not contain CMakeLists.txt" >&2
-		echo "Make sure the gapp submodule is initialized correctly." >&2
+		echo 'ERROR: GAPP sources missing (CMakeLists.txt not found): $(GAPP_ROOT)' >&2
+		echo 'Register the GAPP submodule or provide GAPP_ROOT pointing to a checkout.' >&2
 		exit 1
 	fi
 
+	# A genuine checkout is required for revision-based installation caching.
+	GAPP_TOP="$$( $(GIT) -C "$(GAPP_ROOT)" rev-parse --show-toplevel 2>/dev/null || true )"
+	if [[ -z "$$GAPP_TOP" || "$$(cd "$(GAPP_ROOT)" && pwd -P)" != "$$(cd "$$GAPP_TOP" && pwd -P)" ]]; then
+		echo 'ERROR: GAPP_ROOT must be a separate Git checkout/submodule.' >&2
+		exit 1
+	fi
 	GAPP_COMMIT="$$( $(GIT) -C "$(GAPP_ROOT)" rev-parse HEAD )"
-	gapp_STAMP="$(GAPP_INSTALL_DIR)/.project_gapp_installed"
+	GAPP_DIRTY="$$( $(GIT) -C "$(GAPP_ROOT)" status --porcelain --untracked-files=no )"
+	STAMP="$(GAPP_INSTALL_DIR)/.flight_planner_gapp_installed"
 
-	echo "==> gapp submodule revision: $$GAPP_COMMIT"
+	# One installation per configuration; include relevant build choices in
+	# the stamp so a change of options invalidates the cached installation.
+	EXPECTED_STAMP="$$(printf '%s\n' \
+		"commit=$$GAPP_COMMIT" \
+		"build_type=$(BUILD_TYPE)" \
+		"build_shared=$(GAPP_BUILD_SHARED)" \
+		"cxx=$${CXX:-}" \
+		"generator=$${CMAKE_GENERATOR:-}")"
+	OLD_STAMP=''
+	if [[ -f "$$STAMP" ]]; then OLD_STAMP="$$(cat "$$STAMP")"; fi
 
-	GAPP_INSTALLED_COMMIT=""
-	if [[ -f "$$GAPP_STAMP" ]]; then
-		GAPP_INSTALLED_COMMIT="$$(cat "$$GAPP_STAMP")"
+	# The stamp alone is not proof that install artifacts still exist.
+	INSTALLED_CONFIG=''
+	INSTALLED_LIBRARY=''
+	if [[ -d "$(GAPP_INSTALL_DIR)" ]]; then
+		INSTALLED_CONFIG="$$(find "$(GAPP_INSTALL_DIR)" -type f -name 'gapp-config.cmake' -print -quit)"
+		INSTALLED_LIBRARY="$$(find "$(GAPP_INSTALL_DIR)" -type f \
+			\( -name 'libgapp.a' -o -name 'libgapp.so*' -o -name 'libgapp.dylib' -o -name 'gapp.lib' \) -print -quit)"
 	fi
 
-	if [[ "$$GAPP_INSTALLED_COMMIT" != "$$GAPP_COMMIT" ]]; then
-		if [[ -n "$$GAPP_INSTALLED_COMMIT" ]]; then
-			echo "==> gapp revision changed:"
-			echo "    installed: $$GAPP_INSTALLED_COMMIT"
-			echo "    requested: $$GAPP_COMMIT"
-		else
-			echo "==> gapp has not been installed yet"
-		fi
+	if [[ "$$OLD_STAMP" == "$$EXPECTED_STAMP" && -z "$$GAPP_DIRTY" \
+	      && -n "$$INSTALLED_CONFIG" && -n "$$INSTALLED_LIBRARY" ]]; then
+		echo "==> GAPP already installed: $$GAPP_COMMIT ($(BUILD_TYPE))"
+		exit 0
+	fi
 
-		echo "==> Configuring gapp"
-		$(CMAKE) -S "$(GAPP_ROOT)" -B "$(GAPP_BUILD_DIR)" \
-			-DCMAKE_INSTALL_PREFIX="$(GAPP_INSTALL_DIR)"
-
-		echo "==> Building/installing gapp"
-		$(CMAKE) --build "$(GAPP_BUILD_DIR)" --target install \
-			-j$(NPAR) -- --output-sync=line
-
-		mkdir -p "$(GAPP_INSTALL_DIR)"
-		printf '%s\n' "$$GAPP_COMMIT" > "$$GAPP_STAMP"
+	if [[ -n "$$GAPP_DIRTY" ]]; then
+		echo '==> GAPP has uncommitted tracked changes: ensuring a fresh incremental build'
+	elif [[ -z "$$OLD_STAMP" ]]; then
+		echo '==> GAPP is not installed yet'
+	elif [[ "$$OLD_STAMP" != "$$EXPECTED_STAMP" ]]; then
+		echo "==> GAPP revision or build options changed: $$GAPP_COMMIT"
 	else
-		echo "==> gapp already built/installed for commit $$GAPP_COMMIT"
+		echo '==> GAPP installation artifacts are missing: reinstalling'
 	fi
 
-ensure-sim-venv:
-	$(SOURCE_TCE)
-	if [[ ! -d "$(SIM_VENV)" ]]; then
-		echo "==> Creating Python virtual environment: $(SIM_VENV)"
-		python3 -m venv "$(SIM_VENV)"
-	fi
+	echo '==> Configuring GAPP'
+	$(CMAKE) -S "$(GAPP_ROOT)" -B "$(GAPP_BUILD_DIR)" \
+		-DCMAKE_BUILD_TYPE:STRING="$(BUILD_TYPE)" \
+		-DCMAKE_INSTALL_PREFIX:PATH="$(GAPP_INSTALL_DIR)" \
+		-DBUILD_SHARED_LIBS:BOOL="$(GAPP_BUILD_SHARED)" \
+		-DBUILD_TESTING:BOOL=OFF \
+		-DGAPP_BUILD_TESTS:BOOL=OFF \
+		-DGAPP_BUILD_EXAMPLES:BOOL=OFF \
+		-DGAPP_BUILD_BENCHMARKS:BOOL=OFF \
+		$(CMAKE_FLAGS)
 
-	if [[ ! -x "$(SIM_PYTHON)" ]]; then
-		echo "ERROR: Python virtual environment is missing: $(SIM_PYTHON)" >&2
+	echo '==> Building and installing GAPP'
+	$(CMAKE) --build "$(GAPP_BUILD_DIR)" --config "$(BUILD_TYPE)" \
+		--target install --parallel "$(JOBS)" \
+		$(CMAKE_BUILD_FLAGS)
+
+	INSTALLED_CONFIG="$$(find "$(GAPP_INSTALL_DIR)" -type f -name 'gapp-config.cmake' -print -quit)"
+	INSTALLED_LIBRARY="$$(find "$(GAPP_INSTALL_DIR)" -type f \
+		\( -name 'libgapp.a' -o -name 'libgapp.so*' -o -name 'libgapp.dylib' -o -name 'gapp.lib' \) -print -quit)"
+	if [[ -z "$$INSTALLED_CONFIG" || -z "$$INSTALLED_LIBRARY" ]]; then
+		echo 'ERROR: GAPP install completed without expected CMake package/library artifacts' >&2
 		exit 1
 	fi
-
-	if [[ ! -f "$(SIM_REQUIREMENTS)" ]]; then
-		echo "ERROR: Python requirements file not found: $(SIM_REQUIREMENTS)" >&2
-		exit 1
+	mkdir -p "$(GAPP_INSTALL_DIR)"
+	printf '%s\n' "$$EXPECTED_STAMP" > "$$STAMP"
+	if [[ -n "$$GAPP_DIRTY" ]]; then
+		echo '==> GAPP contains uncommitted changes; next make will recheck the build'
 	fi
 
-	echo "==> Activating Python virtual environment"
-	source "$(SIM_VENV)/bin/activate"
+# Explicit maintenance operations; normal builds never advance the submodule.
+gapp-rebuild:
+	@rm -f "$(GAPP_INSTALL_DIR)/.flight_planner_gapp_installed"
+	$(MAKE) -C "$(ROOT_DIR)" ensure-gapp BUILD_TYPE="$(BUILD_TYPE)" BUILD_ROOT="$(BUILD_ROOT)" \
+		GAPP_ROOT="$(GAPP_ROOT)" GAPP_SUBMODULE="$(GAPP_SUBMODULE)" GAPP_BUILD_DIR="$(GAPP_BUILD_DIR)" \
+		GAPP_INSTALL_DIR="$(GAPP_INSTALL_DIR)" GAPP_BUILD_SHARED="$(GAPP_BUILD_SHARED)"
 
-	echo "==> Installing Python dependencies"
-	"$(SIM_PYTHON)" -m pip install -r "$(SIM_REQUIREMENTS)"
+update-gapp:
+	@$(GIT) -C "$(ROOT_DIR)" submodule update --init --recursive --remote -- "$(GAPP_SUBMODULE)"
+	@echo 'Updated GAPP checkout. Review/test and commit the new gitlink in the parent repository.'
 
-build-project: PROJECT_TARGET=project
-build-project: configure
-	$(CMAKE) --build "$(BUILD_DIR)" --target build-project -j$(NPAR) -- --output-sync=line
+configure: ensure-gapp
+	@$(CMAKE) -S "$(ROOT_DIR)" -B "$(BUILD_DIR)" \
+		-DCMAKE_BUILD_TYPE:STRING="$(BUILD_TYPE)" \
+		-DCMAKE_EXPORT_COMPILE_COMMANDS:BOOL=ON \
+		-DGAPP_INSTALL_DIR:PATH="$(GAPP_INSTALL_DIR)" \
+		-DBUILD_TESTING:BOOL="$(BUILD_TESTS)" \
+		-DFLIGHT_PLANNER_DATA_DIR:PATH="$(DATA_DIR)" \
+		-DFLIGHT_PLANNER_RESULTS_DIR:PATH="$(RESULTS_DIR)" \
+		-D"FLIGHT_PLANNER_RUN_ARGS:STRING=$(CMAKE_RUN_ARGS)" \
+		$(CMAKE_FLAGS)
 
-project: PROJECT_TARGET=project
-project: configure
-	$(CMAKE) --build "$(BUILD_DIR)" --target project -j$(NPAR) -- --output-sync=line
+build: configure
+	@$(CMAKE) --build "$(BUILD_DIR)" --config "$(BUILD_TYPE)" --parallel "$(JOBS)" $(CMAKE_BUILD_FLAGS)
 
-simulate: PROJECT_TARGET=all
-simulate: configure
-	$(CMAKE) --build "$(BUILD_DIR)" --target simulate -j$(NPAR) -- --output-sync=line
+# CMake owns every runnable executable and the aggregate run target.
+run: configure
+	@$(CMAKE) --build "$(BUILD_DIR)" --config "$(BUILD_TYPE)" --target run --parallel "$(JOBS)" $(CMAKE_BUILD_FLAGS)
 
-simulate-project: PROJECT_TARGET=project
-simulate-project: configure
-	$(CMAKE) --build "$(BUILD_DIR)" --target simulate-project -j$(NPAR) -- --output-sync=line
+test: configure
+	@$(CMAKE) --build "$(BUILD_DIR)" --config "$(BUILD_TYPE)" --target check --parallel "$(JOBS)" $(CMAKE_BUILD_FLAGS)
 
-dataset-project: PROJECT_TARGET=project
-dataset-project: configure
-	$(SOURCE_TCE)
-	$(CMAKE) --build "$(BUILD_DIR)" --target dataset-project -j$(NPAR) -- --output-sync=line
-
-build: BUILD_DIR=$(BUILD_ROOT)/all
-build: PROJECT_TARGET=all
-dataset: configure
-	$(SOURCE_TCE)
-	$(CMAKE) --build "$(BUILD_DIR)" --target dataset -j$(NPAR) -- --output-sync=line
-
-analyze: configure
-	$(CMAKE) --build "$(BUILD_DIR)" --target analyze -j$(NPAR) -- --output-sync=line
-
-format: configure
-	$(CMAKE) --build "$(BUILD_DIR)" --target format -j$(NPAR) -- --output-sync=line
-
-lint: configure
-	$(CMAKE) --build "$(BUILD_DIR)" --target lint -j$(NPAR) -- --output-sync=line
-
-backup-logs:
-	@echo "==> Backing up simulation logs"
-	@if [[ ! -d "$(BUILD_ROOT)" ]]; then \
-		echo "ERROR: build directory does not exist: $(BUILD_ROOT)" >&2; \
-		exit 1; \
+target: configure
+	@if [[ -z "$(TARGET)" ]]; then
+		echo 'Missing TARGET. Use: make target TARGET=<cmake-target>' >&2
+		exit 2
 	fi
-	@mkdir -p "$(BACKUP_LOG_DIR)/project"
-
-	find "$(BUILD_ROOT)" -type d -path '*/sim/log' -print0 | \
-	while IFS= read -r -d '' logdir; do \
-		rel="$${logdir#$(BUILD_ROOT)/}"; \
-		dest="$(BACKUP_LOG_DIR)/project/$$(dirname "$$rel")/log"; \
-		echo "    $$logdir -> $$dest"; \
-		mkdir -p "$$dest"; \
-		rsync -a "$$logdir/" "$$dest/"; \
-	done
-
-	@echo "==> Logs backed up to:"
-	@echo "    $(BACKUP_LOG_DIR)/project"
+	$(CMAKE) --build "$(BUILD_DIR)" --config "$(BUILD_TYPE)" --target "$(TARGET)" --parallel "$(JOBS)" $(CMAKE_BUILD_FLAGS)
 
 clean:
-	for dir in "$(BUILD_ROOT)"/*; do
-		if [[ -d "$$dir" ]]; then
-			$(CMAKE) --build "$$dir" --target clean -j$(NPAR) -- --output-sync=line
-		fi
-	done
+	@if [[ -f "$(BUILD_DIR)/CMakeCache.txt" ]]; then
+		$(CMAKE) --build "$(BUILD_DIR)" --config "$(BUILD_TYPE)" --target clean $(CMAKE_BUILD_FLAGS)
+	else
+		echo 'Nothing configured at $(BUILD_DIR)'
+	fi
 
-# Remove the CMake build tree.
 distclean:
-	rm -rf "$(BUILD_ROOT)"
+	@if [[ "$(BUILD_ROOT)" == '/' || "$(BUILD_ROOT)" == "$(ROOT_DIR)" ]]; then
+		echo 'Refusing to remove unsafe BUILD_ROOT: $(BUILD_ROOT)' >&2
+		exit 2
+	fi
+	$(CMAKE) -E rm -rf -- "$(BUILD_ROOT)" $(CMAKE_FLAGS)
+
 
 help:
-	@echo "project build targets:"
-	@echo "  make / make all          		  Configure dependencies and build everything"
-	@echo "  make build               		  Build everything"
-	@echo "  make build-project       		  Build project"
-	@echo "  make project             		  Build project and run it"
-	@echo "  make simulate / simulate-project Run an already configured simulation project"
-	@echo "  make dataset / dataset-project   Generate performance CSVs"
-	@echo "  make analyze / analyze-project   Run analysis"
-	@echo "  make backup-logs         		  Backup simulation logs outside build tree"
-	@echo "  make clean               		  Clean CMake build artifacts"
-	@echo "  make distclean           		  Remove the CMake build tree"
-	@echo ""
-	@echo "Configuration variables:"
-	@echo "  GAPP_ROOT=$(GAPP_ROOT)"
-	@echo "  BUILD_DIR=$(BUILD_DIR)"
-	@echo "  SIM_VENV=$(SIM_VENV)"
-	@echo "  SIM_PYTHON=$(SIM_PYTHON)"
+	@printf '%s\n' \
+	  'Make prepares GAPP and delegates all application targets to CMake.' \
+	  '  make                            Setup GAPP, configure and build everything' \
+	  '  make configure                  Setup GAPP and configure the project' \
+	  '  make run [RUN_ARGS="..."]       Run all CMake-registered executables' \
+	  '  make target TARGET=<name>       Build any CMake target (or run-<name>)' \
+	  '  make test                       Build and run CTest suite' \
+	  '  make gapp-rebuild               Force configure/build/install of GAPP' \
+	  '  make update-gapp                Explicitly advance submodule to remote branch' \
+	  '  make clean                      Clean application build artifacts only' \
+	  '  make distclean                  Delete application and GAPP build/install trees' \
+	  'Variables: BUILD_TYPE, BUILD_ROOT, BUILD_DIR, GAPP_ROOT, GAPP_BUILD_DIR,' \
+	  '           GAPP_INSTALL_DIR, GAPP_BUILD_SHARED, BUILD_TESTS, JOBS, RUN_ARGS'

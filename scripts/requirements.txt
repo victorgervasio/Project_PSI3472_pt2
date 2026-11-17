@@ -1,0 +1,3 @@
+# Only needed for optional scripts/plot_results.py, not for building C++.
+matplotlib>=3.8
+pandas>=2.1

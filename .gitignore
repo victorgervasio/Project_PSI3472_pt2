@@ -1,9 +1,21 @@
-temp/
-old/
-build/
-backup/
-project/sim/venv/
-project/sim/log/
+# CMake builds and generated output
+/build/
+/bin/
+/results/
+/compile_commands.json
+
+# IDE and cache directories
+.cache/
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+/temp/
+/old/
+/backup/
 *.swp
-lib
-bin
+.lvimrc
