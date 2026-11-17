@@ -1,0 +1,3 @@
+[submodule "lib/cpp/gapp"]
+	path = lib/cpp/gapp
+	url = https://github.com/KRM7/gapp.git
