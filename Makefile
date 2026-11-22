@@ -179,7 +179,7 @@ distclean:
 		echo 'Refusing to remove unsafe BUILD_ROOT: $(BUILD_ROOT)' >&2
 		exit 2
 	fi
-	$(CMAKE) -E rm -rf -- "$(BUILD_ROOT)" $(CMAKE_FLAGS)
+	$(CMAKE) -E rm -rf -- "$(BUILD_ROOT)"
 
 
 help:
