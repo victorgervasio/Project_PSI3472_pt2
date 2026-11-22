@@ -175,12 +175,23 @@ clean:
 	fi
 
 distclean:
-	@if [[ "$(BUILD_ROOT)" == '/' || "$(BUILD_ROOT)" == "$(ROOT_DIR)" ]]; then
-		echo 'Refusing to remove unsafe BUILD_ROOT: $(BUILD_ROOT)' >&2
+	@BUILD_REAL="$$(realpath -m -- "$(BUILD_ROOT)")"
+	ROOT_REAL="$$(realpath -m -- "$(ROOT_DIR)")"
+
+	if [[ "$$BUILD_REAL" == "/" ]]; then
+		echo "Refusing to remove filesystem root" >&2
 		exit 2
 	fi
-	$(CMAKE) -E rm -rf -- "$(BUILD_ROOT)"
 
+	case "$$ROOT_REAL/" in
+		"$$BUILD_REAL/"*)
+			echo "Refusing to remove project directory or its ancestors" >&2
+			exit 2
+			;;
+	esac
+
+	echo "Removing build directory: $$BUILD_REAL"
+	$(CMAKE) -E rm -rf -- "$$BUILD_REAL"
 
 help:
 	@printf '%s\n' \
