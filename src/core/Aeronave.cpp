@@ -1,6 +1,8 @@
 #include "Aeronave.h"
 #include "Aeroporto.h"
 
+#include <algorithm>
+
 namespace fligh_planner {
 
 Aeronave::Aeronave(Aeroporto::CIDADE origemInicial) : 
@@ -153,4 +155,57 @@ bool Aeronave::operator==(const Aeronave& outra) const noexcept {
     return origemInicial_ == outra.origemInicial_ && trajeto_ == outra.trajeto_;
 }
 
+bool Aeronave::operator<(const Aeronave& outra) const noexcept {
+// Comparacao lexicografica: para comparar dois vetores, 
+// o mecanismo examina seus elementos na ordem em que aparecem.
+// Todos os elementos sao comparados 1 a 1 ate que se encontrem 2
+// diferentes. Nesse momento, a comparacao do vetor eh determinada
+// pela comparacao dos dois elementos
+    if (origemInicial_ != outra.origemInicial_)
+        return origemInicial_ < outra.origemInicial_;
+
+    return std::lexicographical_compare(
+        trajeto_.begin(),
+        trajeto_.end(),
+        outra.trajeto_.begin(),
+        outra.trajeto_.end(),
+        [](const TRECHO& a, const TRECHO& b) noexcept {
+            if (a.destino != b.destino)
+                return a.destino < b.destino;
+
+            return a.idxPartida < b.idxPartida;
+        }
+    );
 }
+
+}
+
+namespace std {
+
+std::size_t hash<fligh_planner::Aeronave>::operator()(
+    const fligh_planner::Aeronave& a
+) const noexcept
+{
+    std::size_t seed = std::hash<unsigned int>{}(
+        static_cast<unsigned int>(a.getOrigemInicial())
+    );
+
+    const auto combine = [&seed](std::size_t value) noexcept {
+        seed ^= value
+                + static_cast<std::size_t>(0x9e3779b97f4a7c15ULL)
+                + (seed << 6)
+                + (seed >> 2);
+    };
+
+    for (const auto& trecho : a.getTrajeto()) {
+        combine(std::hash<unsigned int>{}(
+            static_cast<unsigned int>(trecho.destino)
+        ));
+
+        combine(std::hash<unsigned int>{}(trecho.idxPartida));
+    }
+
+    return seed;
+}
+
+} // namespace std

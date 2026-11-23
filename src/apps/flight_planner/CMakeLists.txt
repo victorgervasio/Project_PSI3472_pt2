@@ -1,5 +1,5 @@
 add_executable(flight_planner main.cpp)
-target_link_libraries(flight_planner PRIVATE flight_planner_core)
+target_link_libraries(flight_planner PRIVATE flight_planner_ga)
 
 target_compile_options(flight_planner PRIVATE
     "$<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>")
