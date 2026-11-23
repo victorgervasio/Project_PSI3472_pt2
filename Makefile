@@ -10,7 +10,7 @@ BUILD_ROOT ?= $(ROOT_DIR)/build
 BUILD_TYPE ?= Release
 BUILD_DIR ?= $(BUILD_ROOT)/$(BUILD_TYPE)
 DATA_DIR ?= $(ROOT_DIR)/data
-RESULTS_DIR ?= $(BUILD_DIR)/results
+RESULTS_DIR ?= $(ROOT_DIR)/results
 
 # GAPP: Git submodule source + configuration-specific local installation.
 GAPP_SUBMODULE ?= lib/cpp/gapp
@@ -18,6 +18,12 @@ GAPP_ROOT ?= $(ROOT_DIR)/$(GAPP_SUBMODULE)
 GAPP_BUILD_DIR ?= $(BUILD_ROOT)/lib/cpp/gapp/build/$(BUILD_TYPE)
 GAPP_INSTALL_DIR ?= $(BUILD_ROOT)/lib/cpp/gapp/install/$(BUILD_TYPE)
 GAPP_BUILD_SHARED ?= OFF
+
+# Python venv
+PYTHON ?= python3
+VENV_DIR ?= $(BUILD_DIR)/.venv
+VENV_PYTHON ?= $(VENV_DIR)/bin/python
+PY_REQUIREMENTS ?= $(ROOT_DIR)/scripts/requirements.txt
 
 CMAKE ?= cmake
 GIT ?= git
@@ -32,8 +38,8 @@ CMAKE_RUN_ARGS := $(subst ",\",$(RUN_ARGS))
 CMAKE_FLAGS ?=
 CMAKE_BUILD_FLAGS ?=
 
-.PHONY: all configure build run test target clean distclean help
-.PHONY: ensure-gapp gapp-rebuild update-gapp
+.PHONY: all configure build run test plot target clean distclean help
+.PHONY: ensure-gapp ensure-venv gapp-rebuild update-gapp
 
 all: build
 
@@ -128,6 +134,33 @@ ensure-gapp:
 		echo '==> GAPP contains uncommitted changes; next make will recheck the build'
 	fi
 
+# Create the Python virtual environment and install dependencies.
+ensure-venv:
+	@if [[ ! -f "$(PY_REQUIREMENTS)" ]]; then
+		echo 'ERROR: Python requirements not found: $(PY_REQUIREMENTS)' >&2
+		exit 1
+	fi
+
+	if [[ ! -x "$(VENV_PYTHON)" || ! -f "$(VENV_DIR)/pyvenv.cfg" ]]; then
+		echo '==> Creating Python virtual environment: $(VENV_DIR)'
+		$(PYTHON) -m venv "$(VENV_DIR)"
+	fi
+
+	STAMP="$(VENV_DIR)/.flight_planner_requirements_installed"
+	REQUIRED_HASH="$$(sha256sum "$(PY_REQUIREMENTS)" | cut -d' ' -f1)"
+	CACHED_HASH=''
+	if [[ -f "$$STAMP" ]]; then CACHED_HASH="$$(cat "$$STAMP")"; fi
+
+	if [[ "$$REQUIRED_HASH" == "$$CACHED_HASH" ]] && \
+	   "$(VENV_PYTHON)" -m pip --version >/dev/null 2>&1; then
+		echo '==> Python requirements already installed'
+	else
+		echo '==> Installing Python requirements in $(VENV_DIR)'
+		PIP_DISABLE_PIP_VERSION_CHECK=1 \
+			"$(VENV_PYTHON)" -m pip install -r "$(PY_REQUIREMENTS)"
+		printf '%s\n' "$$REQUIRED_HASH" > "$$STAMP"
+	fi
+
 # Explicit maintenance operations; normal builds never advance the submodule.
 gapp-rebuild:
 	@rm -f "$(GAPP_INSTALL_DIR)/.flight_planner_gapp_installed"
@@ -139,9 +172,10 @@ update-gapp:
 	@$(GIT) -C "$(ROOT_DIR)" submodule update --init --recursive --remote -- "$(GAPP_SUBMODULE)"
 	@echo 'Updated GAPP checkout. Review/test and commit the new gitlink in the parent repository.'
 
-configure: ensure-gapp
+configure: ensure-gapp ensure-venv
 	@$(CMAKE) -S "$(ROOT_DIR)" -B "$(BUILD_DIR)" \
 		-DCMAKE_BUILD_TYPE:STRING="$(BUILD_TYPE)" \
+		-DPython3_EXECUTABLE:FILEPATH="$(VENV_PYTHON)" \
 		-DCMAKE_EXPORT_COMPILE_COMMANDS:BOOL=ON \
 		-DGAPP_INSTALL_DIR:PATH="$(GAPP_INSTALL_DIR)" \
 		-DBUILD_TESTING:BOOL="$(BUILD_TESTS)" \
@@ -159,6 +193,9 @@ run: configure
 
 test: configure
 	@$(CMAKE) --build "$(BUILD_DIR)" --config "$(BUILD_TYPE)" --target check --parallel "$(JOBS)" $(CMAKE_BUILD_FLAGS)
+
+plot: configure
+	@$(CMAKE) --build "$(BUILD_DIR)" --config "$(BUILD_TYPE)" --target plot --parallel "$(JOBS)" $(CMAKE_BUILD_FLAGS)
 
 target: configure
 	@if [[ -z "$(TARGET)" ]]; then
@@ -201,6 +238,7 @@ help:
 	  '  make run [RUN_ARGS="..."]       Run all CMake-registered executables' \
 	  '  make target TARGET=<name>       Build any CMake target (or run-<name>)' \
 	  '  make test                       Build and run CTest suite' \
+	  '  make plot                       Plot existing results' \
 	  '  make gapp-rebuild               Force configure/build/install of GAPP' \
 	  '  make update-gapp                Explicitly advance submodule to remote branch' \
 	  '  make clean                      Clean application build artifacts only' \

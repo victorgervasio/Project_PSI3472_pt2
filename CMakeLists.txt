@@ -60,8 +60,9 @@ flight_planner_finalize_targets()
 # Plotting is optional. When the script exists, it is another CMake target.
 if(EXISTS "${PROJECT_SOURCE_DIR}/scripts/plot_results.py")
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
-    add_custom_target(plots
+    add_custom_target(plot
         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/plot_results.py"
+                --dir "${FLIGHT_PLANNER_RESULTS_DIR}"
         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
         USES_TERMINAL VERBATIM
         COMMENT "Generating flight-planning plots")
