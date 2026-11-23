@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <cstddef>
 
-namespace fligh_planner {
+namespace flight_planner {
     inline constexpr unsigned int NUM_AEROPORTOS = static_cast<unsigned int>(Aeroporto::CIDADE::TOTAL_CIDADES);
     inline constexpr unsigned int NUM_AERONAVES = 400;
     inline constexpr unsigned int CAP_AERONAVES = 200;
@@ -222,4 +222,4 @@ namespace fligh_planner {
         bool operator==(const TRECHO&) const = default; // c++20
     };
     
-} // namespace fligh_planner 
+} // namespace flight_planner 

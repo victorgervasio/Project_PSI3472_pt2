@@ -1,5 +1,5 @@
 #include "param.h"
 
-namespace fligh_planner {
+namespace flight_planner {
 
-} // namespace fligh_planner
+} // namespace flight_planner

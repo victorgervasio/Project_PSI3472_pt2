@@ -9,7 +9,7 @@
 #include <vector>
 #include <stdexcept>
 
-using namespace fligh_planner;
+using namespace flight_planner;
 using CIDADE = Aeroporto::CIDADE;
 
 //assertions em tempo de compilacao

@@ -5,7 +5,7 @@
 #include <numeric>
 #include <utility>
 
-namespace fligh_planner {
+namespace flight_planner {
 namespace {
 
 using CIDADE = Aeroporto::CIDADE;
@@ -157,4 +157,4 @@ bool mutarAeronave(Aeronave& a, std::mt19937_64& gerador) {
     return true;
 }
 
-} // namespace fligh_planner
+} // namespace flight_planner

@@ -9,7 +9,7 @@
 #include <span>
 #include <vector>
 
-namespace fligh_planner {
+namespace flight_planner {
 
 // TAB_AV: voo programado. O identificador eh um indice do vetor tabAV.
 struct VooProgramado {
@@ -73,4 +73,4 @@ void exportarTabPV(const AvaliacaoPlano& resultado, std::ostream& saida);
 void exportarTabMV(const AvaliacaoPlano& resultado, std::ostream& saida);
 void exportarResumo(const AvaliacaoPlano& resultado, std::ostream& saida);
 
-} // namespace fligh_planner
+} // namespace flight_planner

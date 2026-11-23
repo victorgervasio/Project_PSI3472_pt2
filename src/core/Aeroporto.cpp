@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-namespace fligh_planner {
+namespace flight_planner {
 
 Aeroporto::Aeroporto(CIDADE cidade) : 
     cidade(cidade) {
@@ -10,4 +10,4 @@ Aeroporto::Aeroporto(CIDADE cidade) :
         throw std::invalid_argument("cidade invalida para o aeroporto");
 }
 
-}
+} // namespace flight_planner

@@ -6,7 +6,7 @@
 #include <optional>
 #include <functional>
 
-namespace fligh_planner {
+namespace flight_planner {
 
 // GENE: uma aeronave e sua sequencia cronologica de voos.
 // tipo copiavel/movivel por valor, sem alocacoes com new/delete explicitos.
@@ -84,7 +84,7 @@ private:
     MASCARA_OCUPACAO mascaraOcupacao_{};
 }; 
 
-}
+} // namespace flight_planner
 
 //gapp utiliza funcoes de hash para identificacao de cromossomos
 //e armazemanento de resultados de avaliacoes anteriores em um cache.
@@ -98,18 +98,18 @@ private:
 //eh um iterador de std::vector<Aeronave>, de modo que *first desreferenciado retorna
 //uma referencia a Aeronave. Sendo assim, detail::hash(*first) corresponde a
 //detail::hash(aeronave). No mesmo arquivo, gapp::detail::hash utiliza
-//std::hash<T>{}(value) (mecanismo de hash da STL). Assim, quando T=fligh_planner::Aeronave,
-//eh preciso executar std::hash<fligh_planner::Aeronave>{}(aeronave), mas a STL nao
+//std::hash<T>{}(value) (mecanismo de hash da STL). Assim, quando T=flight_planner::Aeronave,
+//eh preciso executar std::hash<flight_planner::Aeronave>{}(aeronave), mas a STL nao
 //fornece automaticamente uma implementacao de std::hash para qualquer classe criada
 //pelo programador.
 namespace std {
 
 template <>
-struct hash<fligh_planner::Aeronave> {
-    // o compilador utiliza esta implementacao quando std::hash<fligh_planner::Aeronave>
+struct hash<flight_planner::Aeronave> {
+    // o compilador utiliza esta implementacao quando std::hash<flight_planner::Aeronave>
     // eh instanciada
     std::size_t operator()(
-        const fligh_planner::Aeronave& a
+        const flight_planner::Aeronave& a
     ) const noexcept;
 };
 

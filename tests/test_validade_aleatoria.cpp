@@ -7,7 +7,7 @@
 #include <vector>
 
 #define CHECK(x) do { if (!(x)) throw std::runtime_error("falha: " #x); } while (false)
-using namespace fligh_planner;
+using namespace flight_planner;
 
 int main() {
     for (std::uint64_t seed=1; seed<=30; ++seed) {

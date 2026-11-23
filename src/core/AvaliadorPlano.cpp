@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace fligh_planner {
+namespace flight_planner {
 namespace {
 
 constexpr std::size_t N = NUM_AEROPORTOS;
@@ -358,4 +358,4 @@ void exportarResumo(const AvaliacaoPlano& r, std::ostream& out) {
         << "tempo_medio_viagem_minutos," << r.tempoMedioViagemMinutos() << '\n';
 }
 
-} // namespace fligh_planner
+} // namespace flight_planner

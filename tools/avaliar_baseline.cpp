@@ -7,7 +7,7 @@
 #include <iostream>
 #include <random>
 namespace fs = std::filesystem;
-namespace fp = fligh_planner;
+namespace fp = flight_planner;
 int main(int argc, char** argv) {
     std::uint64_t semente = argc > 1 ? std::stoull(argv[1]) : 42;
     fs::path pasta = argc > 2 ? fs::path(argv[2]) : fs::path("results");

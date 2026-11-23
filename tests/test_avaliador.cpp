@@ -5,7 +5,7 @@
 #include <iostream>
 #include <vector>
 
-using namespace fligh_planner;
+using namespace flight_planner;
 using CIDADE = Aeroporto::CIDADE;
 
 int main() {

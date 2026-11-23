@@ -4,7 +4,7 @@
 #define CHECK(expr) do { if (!(expr)) throw std::runtime_error("falha: " #expr); } while (false)
 #include <iostream>
 #include <vector>
-using namespace fligh_planner;
+using namespace flight_planner;
 using CIDADE = Aeroporto::CIDADE;
 
 int main() {

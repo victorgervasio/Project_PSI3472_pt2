@@ -4,7 +4,7 @@
 
 #include <span>
 
-namespace fligh_planner {
+namespace flight_planner {
 
 // Visao NAO proprietaria das 400 aeronaves (p. ex. o cromossomo do gapp).
 // O std::vector<Aeronave> do Candidate eh o verdadeiro dono dos genes.
@@ -36,4 +36,4 @@ private:
     std::span<Aeronave> ocupacao_;
 };
 
-}
+} // namespace flight_planner

@@ -9,7 +9,7 @@
 #include <string>
 
 namespace fs = std::filesystem;
-namespace fp = fligh_planner;
+namespace fp = flight_planner;
 
 int main(int argc, char** argv) {
     try {

@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace fligh_planner {
+namespace flight_planner {
 
 gapp::CandidatePair<Aeronave> CruzamentoAeronaves::crossover(
     const gapp::GaInfo& /*ga*/,
@@ -64,12 +64,12 @@ gapp::FitnessVector FitnessPlano::invoke(const gapp::Candidate<Aeronave>& soluca
     return {calcularFitness(avaliacao)};
 }
 
-} // namespace fligh_planner
+} // namespace flight_planner
 
 namespace gapp {
-Chromosome<fligh_planner::Aeronave>
-GaTraits<fligh_planner::Aeronave>::randomChromosome(std::size_t chrom_len) {
+Chromosome<flight_planner::Aeronave>
+GaTraits<flight_planner::Aeronave>::randomChromosome(std::size_t chrom_len) {
     std::mt19937_64 rng(static_cast<std::uint64_t>(gapp::rng::prng()));
-    return fligh_planner::gerarPlanoAleatorio(rng,chrom_len);
+    return flight_planner::gerarPlanoAleatorio(rng,chrom_len);
 }
 } // namespace gapp

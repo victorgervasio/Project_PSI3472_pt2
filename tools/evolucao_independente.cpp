@@ -14,7 +14,7 @@
 #include <numeric>
 
 namespace fs=std::filesystem;
-namespace fp=fligh_planner;
+namespace fp=flight_planner;
 struct Individuo {std::vector<fp::Aeronave> genes; double f{};};
 
 double fit(const fp::AvaliacaoPlano& a) {

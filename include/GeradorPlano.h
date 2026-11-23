@@ -5,7 +5,7 @@
 #include <random>
 #include <vector>
 
-namespace fligh_planner {
+namespace flight_planner {
 
 // Rotinas de dominio independentes da biblioteca gapp.
 [[nodiscard]] std::vector<Aeronave> gerarPlanoAleatorio(
@@ -15,4 +15,4 @@ namespace fligh_planner {
 // true significa que o gene foi alterado.
 bool mutarAeronave(Aeronave& aeronave, std::mt19937_64& gerador);
 
-} // namespace fligh_planner
+} // namespace flight_planner

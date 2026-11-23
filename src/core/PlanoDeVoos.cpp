@@ -1,7 +1,7 @@
 #include "PlanoDeVoos.h"
 #include "Aeronave.h"
 
-namespace fligh_planner {
+namespace flight_planner {
 
 PlanoDeVoos::PlanoDeVoos(std::span<Aeronave> ocupacao) : 
     ocupacao_(ocupacao) {
@@ -63,4 +63,4 @@ void PlanoDeVoos::limpar() noexcept {
         aeronave.limpar();
 }
 
-}
+} // namespace flight_planner

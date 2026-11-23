@@ -1,6 +1,6 @@
 #pragma once
 
-namespace fligh_planner {
+namespace flight_planner {
 
 class Aeroporto {
 public:
@@ -16,4 +16,4 @@ private:
     CIDADE cidade{};
 };
 
-}
+} // namespace flight_planner

@@ -3,7 +3,7 @@
 
 #include <algorithm>
 
-namespace fligh_planner {
+namespace flight_planner {
 
 Aeronave::Aeronave(Aeroporto::CIDADE origemInicial) : 
     origemInicial_(origemInicial) {
@@ -178,12 +178,12 @@ bool Aeronave::operator<(const Aeronave& outra) const noexcept {
     );
 }
 
-}
+} // namespace flight_planner
 
 namespace std {
 
-std::size_t hash<fligh_planner::Aeronave>::operator()(
-    const fligh_planner::Aeronave& a
+std::size_t hash<flight_planner::Aeronave>::operator()(
+    const flight_planner::Aeronave& a
 ) const noexcept
 {
     std::size_t seed = std::hash<unsigned int>{}(

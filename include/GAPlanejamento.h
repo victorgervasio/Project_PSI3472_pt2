@@ -5,7 +5,7 @@
 
 #include <gapp/gapp.hpp>
 
-namespace fligh_planner {
+namespace flight_planner {
 
 // A GAPP controla a probabilidade de crossover; este metodo so cruza.
 class CruzamentoAeronaves : public gapp::crossover::Crossover<Aeronave> {
@@ -39,27 +39,27 @@ private:
 // por menor tempo quando a quantidade de passageiros atendidos empata.
 [[nodiscard]] double calcularFitness(const AvaliacaoPlano& avaliacao) noexcept;
 
-} // namespace fligh_planner
+} // namespace flight_planner
 
 namespace gapp {
 
 template <>
-struct GaTraits<fligh_planner::Aeronave> {
-    using DefaultCrossover = fligh_planner::CruzamentoAeronaves;
-    using DefaultMutation = fligh_planner::MutacaoAeronaves;
+struct GaTraits<flight_planner::Aeronave> {
+    using DefaultCrossover = flight_planner::CruzamentoAeronaves;
+    using DefaultMutation = flight_planner::MutacaoAeronaves;
 
     static Probability defaultMutationRate(std::size_t /*chrom_len*/) {
         return 0.025; // ~10 aeronaves potencialmente modificadas / cromossomo
     }
 
-    static Chromosome<fligh_planner::Aeronave> randomChromosome(std::size_t chrom_len);
+    static Chromosome<flight_planner::Aeronave> randomChromosome(std::size_t chrom_len);
 };
 
 } // namespace gapp
 
-namespace fligh_planner {
+namespace flight_planner {
 class PlanejamentoGA : public gapp::GA<Aeronave> {
 public:
     using GA::GA;
 };
-} // namespace fligh_planner
+} // namespace flight_planner
