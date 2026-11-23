@@ -1,0 +1,19 @@
+#pragma once
+
+namespace fligh_planner {
+
+class Aeroporto {
+public:
+    enum class CIDADE {
+        MA, BE, FO, NA, RE, SA, BR, 
+        BH, CI, RJ, SP, CR, FL, PA,
+        TOTAL_CIDADES // 14
+    };
+    Aeroporto(CIDADE cidade);
+    virtual ~Aeroporto() = default;
+
+private:
+    CIDADE cidade{};
+};
+
+}
