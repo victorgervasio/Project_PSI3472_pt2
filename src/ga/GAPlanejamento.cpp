@@ -55,7 +55,9 @@ double calcularFitness(const AvaliacaoPlano& a) noexcept {
     constexpr double horizonteMinutos =
         static_cast<double>(MAX_SLOTS_OCUPACAO * HORARIO_DE_VOOS::INTERVALO_MIN);
     const double tempoNormalizado = a.tempoMedioViagemMinutos() / horizonteMinutos;
-    return static_cast<double>(a.passageirosAtendidos) - 0.4*tempoNormalizado;
+    return static_cast<double>(a.passageirosAtendidos)/static_cast<double>(TOTAL_PASSAGEIROS) 
+           - 0.4*tempoNormalizado 
+           - 0.1*(static_cast<double>(a.numeroVoos) / 2912.0);
 }
 
 gapp::FitnessVector FitnessPlano::invoke(const gapp::Candidate<Aeronave>& solucao) const {
