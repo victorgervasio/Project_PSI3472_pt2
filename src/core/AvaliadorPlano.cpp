@@ -14,6 +14,10 @@ namespace {
 constexpr std::size_t N = NUM_AEROPORTOS;
 constexpr std::size_t T = HORARIO_DE_VOOS::MAX_SLOTS;
 constexpr std::size_t INVALIDO = std::numeric_limits<std::size_t>::max();
+// no maximo 12 decolagens por aeroporto em cada hora (06:00 .. 21:00)
+constexpr unsigned int MAX_PARTIDAS_POR_AEROPORTO_HORA = 12;
+constexpr std::size_t HORAS_DE_PARTIDA =
+    HORARIO_DE_VOOS::HORA_FINAL_PARTIDA - HORARIO_DE_VOOS::HORA_INICIAL + 1;
 
 std::size_t indice(Aeroporto::CIDADE cidade) noexcept {
     return static_cast<std::size_t>(cidade);
@@ -140,6 +144,8 @@ AvaliacaoPlano avaliarPlano(std::span<const Aeronave> aeronaves, unsigned int ma
     MatrizDemanda restante{};
     MatrizDemanda atendidosPorOD{};
     std::array<std::array<std::uint32_t,N>,N> primeiroIdOD{};
+    // partidas validas sao horas cheias: indice 0..15 (idxPartida / SLOTS_POR_HORA).
+    std::array<std::array<unsigned int, HORAS_DE_PARTIDA>, N> partidasPorHora{};
     std::uint32_t proximoId = 1;
     for (std::size_t o = 0; o < N; ++o) {
         for (std::size_t d = 0; d < N; ++d) {
@@ -169,12 +175,23 @@ AvaliacaoPlano avaliarPlano(std::span<const Aeronave> aeronaves, unsigned int ma
             const unsigned int chegada = trecho.idxPartida + TAB_TV[o][d];
             if (chegada >= T)
                 throw std::invalid_argument("gene contem chegada fora do horizonte");
-            resultado.tabAV.push_back(VooProgramado{
-                0, i, j, local, trecho.destino, trecho.idxPartida, chegada, 0
-            });
-            resultado.aeronaveMinutosEmVoo +=
-                static_cast<std::uint64_t>(chegada - trecho.idxPartida) *
-                HORARIO_DE_VOOS::INTERVALO_MIN;
+
+            // Limite de decolagens: no maximo 6 aeronaves saindo do mesmo
+            // aeroporto na mesma hora. Voos excedentes nao entram na TAB_AV
+            // (nao oferecem assentos), mas a aeronave ainda os sobrevoa.
+            const std::size_t hora = trecho.idxPartida /
+                                     HORARIO_DE_VOOS::SLOTS_POR_HORA;
+            if (partidasPorHora[o][hora] < MAX_PARTIDAS_POR_AEROPORTO_HORA) {
+                ++partidasPorHora[o][hora];
+                resultado.tabAV.push_back(VooProgramado{
+                    0, i, j, local, trecho.destino, trecho.idxPartida, chegada, 0
+                });
+                resultado.aeronaveMinutosEmVoo +=
+                    static_cast<std::uint64_t>(chegada - trecho.idxPartida) *
+                    HORARIO_DE_VOOS::INTERVALO_MIN;
+            }
+
+            // atualiza mesmo para o voo ignorado: a aeronave voou o trecho.
             ultimaChegada = chegada;
             local = trecho.destino;
         }
