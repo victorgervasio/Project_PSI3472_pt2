@@ -121,17 +121,24 @@ std::vector<std::size_t> melhorCaminho(
 } // namespace
 
 double AvaliacaoPlano::taxaAtendimento() const noexcept {
-    return static_cast<double>(passageirosAtendidos) / TOTAL_PASSAGEIROS;
+    return static_cast<double>(passageirosAtendidos)/TOTAL_PASSAGEIROS;
 }
 
 double AvaliacaoPlano::taxaOcupacao() const noexcept {
     return numeroVoos == 0 ? 0.0 :
-        static_cast<double>(embarques) / (CAP_AERONAVES * numeroVoos);
+        static_cast<double>(embarques)/(CAP_AERONAVES * numeroVoos);
 }
 
 double AvaliacaoPlano::tempoMedioViagemMinutos() const noexcept {
+    // tempo medio de viagem em minutos (por passageiro)
     return passageirosAtendidos == 0 ? 0.0 :
-        static_cast<double>(passageiroMinutosEmViagem) / passageirosAtendidos;
+        static_cast<double>(passageiroMinutosEmViagem)/passageirosAtendidos;
+}
+
+double AvaliacaoPlano::tempoMedioViagemMinutosPorAeronave() const noexcept {
+    // tempo medio de viagem em minutos (por aeronave)
+    return passageirosAtendidos == 0 ? 0.0 :
+        static_cast<double>(aeronaveMinutosEmVoo)/aeronavesUtilizadas;
 }
 
 AvaliacaoPlano avaliarPlano(std::span<const Aeronave> aeronaves, unsigned int maxTrechos) {
@@ -372,7 +379,9 @@ void exportarResumo(const AvaliacaoPlano& r, std::ostream& out) {
         << "aeronave_minutos_em_voo," << r.aeronaveMinutosEmVoo << '\n'
         << "taxa_de_atendimento," << r.taxaAtendimento() << '\n'
         << "taxa_de_ocupacao," << r.taxaOcupacao() << '\n'
-        << "tempo_medio_viagem_minutos," << r.tempoMedioViagemMinutos() << '\n';
+        << "tempo_medio_viagem_minutos," << r.tempoMedioViagemMinutos() << '\n'
+        << "tempo_medio_voo_minutos_por_aeronave,"
+        << r.tempoMedioViagemMinutosPorAeronave() << '\n';
 }
 
 } // namespace flight_planner

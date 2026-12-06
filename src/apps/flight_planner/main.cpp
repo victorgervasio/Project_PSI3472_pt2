@@ -24,6 +24,33 @@ int main(int argc, char** argv) {
         if (populacao < 2 || geracoes < 1)
             throw std::invalid_argument("populacao >=2 e geracoes >=1");
 
+        // Called six times by scripts/run_all_fitness.py (each in its own process).
+        // No separate executable or CMake target is needed for each criterion.
+        fp::CriterioFitness criterio =
+            fp::CriterioFitness::PASSAGEIROS__TEMPO_PASSAGEIRO;
+        bool criterioDefinido = false;
+        bool exportacaoIndividual = false;
+        for (int i = 5; i < argc; ++i) {
+            const std::string arg{argv[i]};
+            if (arg == "individual") {
+                exportacaoIndividual = true;
+                continue;
+            }
+            std::string texto;
+            if (arg.rfind("--fitness=", 0) == 0) {
+                texto = arg.substr(std::string("--fitness=").size());
+            } else if (arg == "--fitness" && i + 1 < argc) {
+                texto = argv[++i];
+            } else {
+                throw std::invalid_argument("argumento desconhecido: " + arg);
+            }
+            if (criterioDefinido || !fp::interpretarCriterioFitness(texto, criterio))
+                throw std::invalid_argument("criterio de fitness invalido ou repetido: " + texto);
+            criterioDefinido = true;
+        }
+        std::cout << "criterio_id," << static_cast<unsigned>(criterio) << '\n'
+                  << "criterio_nome," << fp::nomeCriterioFitness(criterio) << '\n';
+
         // semente depois da configuracao das threads, conforme docs da gapp
         gapp::execution_threads(1);
         gapp::rng::prng.seed(semente);
@@ -67,7 +94,7 @@ int main(int argc, char** argv) {
                       << std::flush;
         });
 
-        const auto solucoes = ga.solve(fp::FitnessPlano{});
+        const auto solucoes = ga.solve(fp::FitnessPlano{criterio});
         if (solucoes.empty()) throw std::runtime_error("GAPP nao retornou solucoes");
         const auto& melhor = solucoes.front();
         const auto resumo = fp::avaliarPlano(
@@ -94,7 +121,7 @@ int main(int argc, char** argv) {
             if (!arquivo) throw std::runtime_error("falha ao criar TAB_MV.csv");
             fp::exportarTabMV(resumo,arquivo);
         }
-        if (argc > 5 && std::string(argv[5]) == "individual") {
+        if (exportacaoIndividual) {
             std::ofstream arquivo(resultados / "TAB_AP_individual.csv");
             if (!arquivo) throw std::runtime_error("falha ao criar TAB_AP_individual.csv");
             fp::exportarTabAPIndividual(resumo,arquivo);

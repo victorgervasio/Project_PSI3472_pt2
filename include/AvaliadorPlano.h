@@ -58,6 +58,7 @@ struct AvaliacaoPlano {
     [[nodiscard]] double taxaAtendimento() const noexcept;
     [[nodiscard]] double taxaOcupacao() const noexcept;
     [[nodiscard]] double tempoMedioViagemMinutos() const noexcept;
+    [[nodiscard]] double tempoMedioViagemMinutosPorAeronave() const noexcept;
 };
 
 // Avaliacao deterministica, sem alterar os genes e sem estado global modificavel.
