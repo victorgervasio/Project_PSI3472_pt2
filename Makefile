@@ -27,6 +27,14 @@ PY_REQUIREMENTS ?= $(ROOT_DIR)/scripts/requirements.txt
 
 CMAKE ?= cmake
 GIT ?= git
+
+# Forward user-provided options to CMake without naming application targets here.
+# Examples: CMAKE_FLAGS="-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"
+#           CMAKE_BUILD_FLAGS="--verbose"
+#           CMAKE_GAPP_FLAGS="-DGAPP_BUILD_EXAMPLES=OFF"
+CMAKE_FLAGS ?=
+CMAKE_BUILD_FLAGS ?=
+CMAKE_GAPP_FLAGS ?=
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
 BUILD_TESTS ?= ON
 RUN_ARGS ?=
@@ -35,13 +43,11 @@ TARGET ?=
 # Keep quoted arguments intact for CMake's separate_arguments().
 CMAKE_RUN_ARGS := $(subst ",\",$(RUN_ARGS))
 
-CMAKE_FLAGS ?=
-CMAKE_BUILD_FLAGS ?=
-
 .PHONY: all configure build run test plot target clean distclean help
 .PHONY: ensure-gapp ensure-venv gapp-rebuild update-gapp
 
-all: build
+# The default 'make' compiles once and always runs all six fitness experiments.
+all: run
 
 # Checks out the parent repository's pinned submodule revision and builds /
 # installs it only if the expected install is missing or out of date.
@@ -114,7 +120,7 @@ ensure-gapp:
 		-DGAPP_BUILD_TESTS:BOOL=OFF \
 		-DGAPP_BUILD_EXAMPLES:BOOL=OFF \
 		-DGAPP_BUILD_BENCHMARKS:BOOL=OFF \
-		$(CMAKE_FLAGS)
+		$(CMAKE_FLAGS) $(CMAKE_GAPP_FLAGS)
 
 	echo '==> Building and installing GAPP'
 	$(CMAKE) --build "$(GAPP_BUILD_DIR)" --config "$(BUILD_TYPE)" \
@@ -233,15 +239,17 @@ distclean:
 help:
 	@printf '%s\n' \
 	  'Make prepares GAPP and delegates all application targets to CMake.' \
-	  '  make                            Setup GAPP, configure and build everything' \
+	  '  make                            Build and run all six fitness experiments' \
 	  '  make configure                  Setup GAPP and configure the project' \
-	  '  make run [RUN_ARGS="..."]       Run all CMake-registered executables' \
+	  '  make run [RUN_ARGS="..."]       Rerun all six fitness experiments' \
 	  '  make target TARGET=<name>       Build any CMake target (or run-<name>)' \
 	  '  make test                       Build and run CTest suite' \
-	  '  make plot                       Plot existing results' \
+	  '  make plot                       Recreate all experiment plots' \
+	  '  make build                      Build only (no experiments)' \
 	  '  make gapp-rebuild               Force configure/build/install of GAPP' \
 	  '  make update-gapp                Explicitly advance submodule to remote branch' \
 	  '  make clean                      Clean application build artifacts only' \
 	  '  make distclean                  Delete application and GAPP build/install trees' \
 	  'Variables: BUILD_TYPE, BUILD_ROOT, BUILD_DIR, GAPP_ROOT, GAPP_BUILD_DIR,' \
-	  '           GAPP_INSTALL_DIR, GAPP_BUILD_SHARED, BUILD_TESTS, JOBS, RUN_ARGS'
+	  '           GAPP_INSTALL_DIR, GAPP_BUILD_SHARED, BUILD_TESTS, JOBS, RUN_ARGS,' \
+	  '           CMAKE_FLAGS, CMAKE_BUILD_FLAGS, CMAKE_GAPP_FLAGS'

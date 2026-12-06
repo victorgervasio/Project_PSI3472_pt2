@@ -24,7 +24,17 @@ set(FLIGHT_PLANNER_DATA_DIR "${PROJECT_SOURCE_DIR}/data"
 set(FLIGHT_PLANNER_RESULTS_DIR "${CMAKE_BINARY_DIR}/results"
     CACHE PATH "Flight planner output directory")
 set(FLIGHT_PLANNER_RUN_ARGS ""
-    CACHE STRING "Arguments shared by the CMake run and run-<name> targets")
+    CACHE STRING "Optional legacy positional arguments: population generations seed [results_dir] [individual]")
+
+# Parameters are shared by all SIX independent single-objective GA runs.
+# They can be overridden with CMAKE_FLAGS="-DFLIGHT_PLANNER_GA_...=...".
+set(FLIGHT_PLANNER_GA_POPULATION 64 CACHE STRING "Population size for each fitness")
+set(FLIGHT_PLANNER_GA_GENERATIONS 200 CACHE STRING "Generation count for each fitness")
+set(FLIGHT_PLANNER_GA_SEED 42 CACHE STRING "Common PRNG seed for the six fitness runs")
+set(FLIGHT_PLANNER_GA_PROCESSES 6 CACHE STRING "Maximum simultaneous GA processes (1 through 6)")
+set(FLIGHT_PLANNER_GA_INDIVIDUAL OFF CACHE BOOL "Export individual passenger itineraries")
+
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
 # Names of runnable targets are registered in src/.../CMakeLists.txt, never Make.
 include("${PROJECT_SOURCE_DIR}/cmake/ProjectTargets.cmake")
@@ -57,16 +67,15 @@ endif()
 # subdirectories have declared and registered their executable targets.
 flight_planner_finalize_targets()
 
-# Plotting is optional. When the script exists, it is another CMake target.
-if(EXISTS "${PROJECT_SOURCE_DIR}/scripts/plot_results.py")
-    find_package(Python3 COMPONENTS Interpreter REQUIRED)
-    add_custom_target(plot
-        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/plot_results.py"
-                --dir "${FLIGHT_PLANNER_RESULTS_DIR}"
-        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
-        USES_TERMINAL VERBATIM
-        COMMENT "Generating flight-planning plots")
-endif()
+# 'make plot' only plots, and discovers results/fitness_1 through fitness_6.
+add_custom_target(plot
+    COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/plot_results.py"
+            --dir "${FLIGHT_PLANNER_RESULTS_DIR}"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    USES_TERMINAL VERBATIM
+    COMMENT "Plotting existing flight-planner results for all six fitnesses")
 
 message(STATUS "Application build configuration: ${CMAKE_BUILD_TYPE}")
 message(STATUS "GAPP installation: ${GAPP_INSTALL_DIR}")
+message(STATUS "Six-fitness output root: ${FLIGHT_PLANNER_RESULTS_DIR}")
+message(STATUS "Parallel experiment processes: ${FLIGHT_PLANNER_GA_PROCESSES}")
