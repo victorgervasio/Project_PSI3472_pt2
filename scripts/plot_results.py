@@ -95,7 +95,7 @@ def main() -> int:
         if directory.is_dir() and (directory / 'resumo.csv').exists()
     ))
     if not directories:
-        parser.error(f'no resumo.csv found in {root} or fitness_1..fitness_6')
+        parser.error(f'no resumo.csv found in {root} or fitness_*')
     for directory in directories:
         plot_one(directory)
     return 0

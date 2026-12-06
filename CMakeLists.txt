@@ -67,7 +67,7 @@ endif()
 # subdirectories have declared and registered their executable targets.
 flight_planner_finalize_targets()
 
-# 'make plot' only plots, and discovers results/fitness_1 through fitness_6.
+# 'make plot' only plots, and discovers results/fitness_*
 add_custom_target(plot
     COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/plot_results.py"
             --dir "${FLIGHT_PLANNER_RESULTS_DIR}"

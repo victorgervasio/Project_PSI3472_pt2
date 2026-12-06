@@ -41,7 +41,7 @@ def read_metrics(directory: Path) -> dict[str, str]:
 
 def run_one(criterion: tuple[int, str], args: argparse.Namespace) -> dict[str, str]:
     number, name = criterion
-    output = args.results_dir / f"fitness_{number}"
+    output = args.results_dir / f"fitness_{name}"
     output.mkdir(parents=True, exist_ok=True)
     # Prevent a previous successful run from masking a failure on rerun.
     for previous in ("resumo.csv", "evolucao.csv", "execucao.csv"):
@@ -140,7 +140,7 @@ def main() -> int:
                 row = future.result()
             except Exception as exc:
                 row = {"criterio": str(num), "nome": name,
-                       "status": f"erro_interno_{type(exc).__name__}", "pasta": str(args.results_dir / f"fitness_{num}")}
+                       "status": f"erro_interno_{type(exc).__name__}", "pasta": str(args.results_dir / f"fitness_{name}")}
                 print(f"    {num}/6 {name}: internal error: {exc}", flush=True)
             results.append(row)
             print(f"    {num}/6 {name}: {row['status']} "
@@ -156,12 +156,12 @@ def main() -> int:
 
     failures = [row for row in results if row.get("status") != "ok"]
     if failures:
-        print("ERROR: one or more runs failed; see fitness_N/execucao.log", file=sys.stderr)
+        print("ERROR: one or more runs failed; see fitness_<criterion>/execucao.log", file=sys.stderr)
         return 1
 
     if args.plot_script:
         for num, name in CRITERIA:
-            output = args.results_dir / f"fitness_{num}"
+            output = args.results_dir / f"fitness_{name}"
             print(f"==> Plotting {name}", flush=True)
             completed = subprocess.run(
                 [args.python, str(args.plot_script), "--dir", str(output)],
